@@ -1,6 +1,6 @@
 'use client';
 
-import { Header } from '@/components';
+import { Header, Footer } from '@/components';
 import { useLanguageContext } from '@/contexts/LanguageContext';
 import { Scale, MessageCircle, Shield, Users, Gavel, FileText } from 'lucide-react';
 import Link from 'next/link';
@@ -133,6 +133,8 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
+      <Footer />
     </div>
   );
 }
