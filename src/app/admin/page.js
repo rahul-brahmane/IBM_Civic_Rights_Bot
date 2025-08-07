@@ -1,405 +1,513 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Header } from '@/components';
-import { useLanguageContext } from '@/contexts/LanguageContext';
-import { Plus, Edit, Trash2, Save, X, FileText, BarChart3 } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import {
+  Settings,
+  Database,
+  BarChart3,
+  Users,
+  MessageSquare,
+  Download,
+  Upload,
+  Save,
+  AlertCircle,
+  CheckCircle,
+  Trash2,
+  Plus,
+} from "lucide-react";
+import { analytics, storage } from "@/lib/utils";
 
 export default function AdminPage() {
-  const { t } = useLanguageContext();
-  const [activeTab, setActiveTab] = useState('faqs');
-  const [isEditing, setIsEditing] = useState(null);
-  const [newFaq, setNewFaq] = useState({ question: '', answer: '', category: '' });
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [analyticsData, setAnalyticsData] = useState([]);
+  const [knowledgeItems, setKnowledgeItems] = useState([]);
+  const [newKnowledgeItem, setNewKnowledgeItem] = useState({
+    title: "",
+    content: "",
+  });
+  const [saveStatus, setSaveStatus] = useState(null);
 
-  // Mock FAQ data
-  const [faqs, setFaqs] = useState([
-    {
-      id: 1,
-      question: 'What are my rights during arrest?',
-      answer: 'You have the right to remain silent, right to a lawyer, and right to be informed of charges.',
-      category: 'Arrest Rights',
-      language: 'english'
-    },
-    {
-      id: 2,
-      question: 'How do I file an RTI request?',
-      answer: 'Submit Form 1 to the Public Information Officer with required fees.',
-      category: 'RTI',
-      language: 'english'
-    },
-    {
-      id: 3,
-      question: 'गिरफ्तारी के दौरान मेरे अधिकार क्या हैं?',
-      answer: 'आपको चुप रहने का अधिकार, वकील का अधिकार, और आरोपों की जानकारी का अधिकार है।',
-      category: 'Arrest Rights',
-      language: 'hindi'
+  useEffect(() => {
+    // Load analytics data
+    const data = analytics.getAnalytics();
+    setAnalyticsData(data);
+
+    // Load knowledge base items (dummy data for demo)
+    const savedItems = storage.getItem("adminKnowledgeBase", [
+      {
+        id: 1,
+        title: "Rights during arrest",
+        content:
+          "Citizens have specific rights when being arrested including the right to remain silent, right to legal representation, and right to be informed of charges.",
+        category: "Legal Rights",
+        language: "English",
+      },
+      {
+        id: 2,
+        title: "RTI Application Process",
+        content:
+          "The Right to Information Act allows citizens to request information from public authorities. Applications can be filed online or offline with a nominal fee.",
+        category: "Government Services",
+        language: "English",
+      },
+    ]);
+    setKnowledgeItems(savedItems);
+  }, []);
+
+  const tabs = [
+    { id: "overview", label: "Overview", icon: BarChart3 },
+    { id: "analytics", label: "Analytics", icon: Users },
+    { id: "knowledge", label: "Knowledge Base", icon: Database },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
+
+  const handleAddKnowledgeItem = () => {
+    if (!newKnowledgeItem.title || !newKnowledgeItem.content) {
+      setSaveStatus({ type: "error", message: "Please fill in all fields" });
+      return;
     }
-  ]);
 
-  // Mock analytics data
-  const analyticsData = {
-    totalQuestions: 1547,
-    activeUsers: 234,
-    averageResponseTime: '1.2s',
-    topCategories: [
-      { name: 'Arrest Rights', count: 342 },
-      { name: 'RTI Requests', count: 289 },
-      { name: 'Voting Rights', count: 156 },
-      { name: 'Police Encounters', count: 134 }
-    ]
+    const newItem = {
+      id: Date.now(),
+      ...newKnowledgeItem,
+      category: "Custom",
+      language: "English",
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedItems = [...knowledgeItems, newItem];
+    setKnowledgeItems(updatedItems);
+    storage.setItem("adminKnowledgeBase", updatedItems);
+    setNewKnowledgeItem({ title: "", content: "" });
+    setSaveStatus({
+      type: "success",
+      message: "Knowledge item added successfully",
+    });
+
+    setTimeout(() => setSaveStatus(null), 3000);
   };
 
-  const categories = ['Arrest Rights', 'RTI', 'Voting Rights', 'Police Encounters', 'Domestic Violence', 'Child Rights'];
-
-  const handleSaveFaq = (id, updatedFaq) => {
-    setFaqs(faqs.map(faq => faq.id === id ? { ...faq, ...updatedFaq } : faq));
-    setIsEditing(null);
+  const handleDeleteKnowledgeItem = (id) => {
+    const updatedItems = knowledgeItems.filter((item) => item.id !== id);
+    setKnowledgeItems(updatedItems);
+    storage.setItem("adminKnowledgeBase", updatedItems);
+    setSaveStatus({ type: "success", message: "Knowledge item deleted" });
+    setTimeout(() => setSaveStatus(null), 3000);
   };
 
-  const handleAddFaq = () => {
-    if (newFaq.question && newFaq.answer) {
-      const newId = Math.max(...faqs.map(f => f.id)) + 1;
-      setFaqs([...faqs, { ...newFaq, id: newId, language: 'english' }]);
-      setNewFaq({ question: '', answer: '', category: '' });
-      setShowAddForm(false);
-    }
+  const exportData = () => {
+    const data = {
+      analytics: analyticsData,
+      knowledgeBase: knowledgeItems,
+      exportDate: new Date().toISOString(),
+    };
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `civic-rights-admin-export-${
+      new Date().toISOString().split("T")[0]
+    }.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
-  const handleDeleteFaq = (id) => {
-    setFaqs(faqs.filter(faq => faq.id !== id));
+  const getOverviewStats = () => {
+    const totalQuestions = analyticsData.filter(
+      (event) => event.event === "question_asked"
+    ).length;
+    const totalResponses = analyticsData.filter(
+      (event) => event.event === "chat_response_received"
+    ).length;
+    const totalErrors = analyticsData.filter(
+      (event) => event.event === "chat_error"
+    ).length;
+    const languageDistribution = analyticsData.reduce((acc, event) => {
+      if (event.properties?.language) {
+        acc[event.properties.language] =
+          (acc[event.properties.language] || 0) + 1;
+      }
+      return acc;
+    }, {});
+
+    return {
+      totalQuestions,
+      totalResponses,
+      totalErrors,
+      languageDistribution,
+    };
   };
+
+  const stats = getOverviewStats();
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
-      <Header />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="mb-8">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="mb-8"
+        >
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
             Admin Dashboard
           </h1>
           <p className="text-gray-600 dark:text-gray-400">
-            Manage FAQs and monitor chatbot analytics
+            Manage your Civic Rights FAQ Bot system and monitor performance
           </p>
-        </div>
+        </motion.div>
 
-        {/* Tab Navigation */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm mb-6">
+        {/* Status Message */}
+        {saveStatus && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${
+              saveStatus.type === "success"
+                ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
+                : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
+            }`}
+          >
+            {saveStatus.type === "success" ? (
+              <CheckCircle className="w-5 h-5" />
+            ) : (
+              <AlertCircle className="w-5 h-5" />
+            )}
+            {saveStatus.message}
+          </motion.div>
+        )}
+
+        {/* Tabs */}
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow mb-8">
           <div className="border-b border-gray-200 dark:border-gray-700">
             <nav className="flex space-x-8 px-6">
-              <button
-                onClick={() => setActiveTab('faqs')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'faqs'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-                }`}
-              >
-                <FileText className="w-4 h-4 inline-block mr-2" />
-                Manage FAQs
-              </button>
-              <button
-                onClick={() => setActiveTab('analytics')}
-                className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'analytics'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4 inline-block mr-2" />
-                Analytics
-              </button>
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`py-4 border-b-2 font-medium text-sm flex items-center gap-2 transition-colors ${
+                    activeTab === tab.id
+                      ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                      : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+                  }`}
+                >
+                  <tab.icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              ))}
             </nav>
           </div>
-        </div>
 
-        {/* FAQ Management Tab */}
-        {activeTab === 'faqs' && (
-          <div className="space-y-6">
-            {/* Add FAQ Button */}
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                FAQ Management
-              </h2>
-              <button
-                onClick={() => setShowAddForm(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+          <div className="p-6">
+            {/* Overview Tab */}
+            {activeTab === "overview" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="space-y-6"
               >
-                <Plus className="w-4 h-4" />
-                Add New FAQ
-              </button>
-            </div>
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+                  System Overview
+                </h2>
 
-            {/* Add FAQ Form */}
-            {showAddForm && (
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-                  Add New FAQ
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Category
-                    </label>
-                    <select
-                      value={newFaq.category}
-                      onChange={(e) => setNewFaq({ ...newFaq, category: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    >
-                      <option value="">Select category</option>
-                      {categories.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+                    <MessageSquare className="w-8 h-8 text-blue-600 dark:text-blue-400 mb-2" />
+                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {stats.totalQuestions}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                      Total Questions
+                    </div>
+                  </div>
+
+                  <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4">
+                    <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-400 mb-2" />
+                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {stats.totalResponses}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                      Successful Responses
+                    </div>
+                  </div>
+
+                  <div className="bg-red-50 dark:bg-red-900/20 rounded-lg p-4">
+                    <AlertCircle className="w-8 h-8 text-red-600 dark:text-red-400 mb-2" />
+                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {stats.totalErrors}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                      Errors
+                    </div>
+                  </div>
+
+                  <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-4">
+                    <Database className="w-8 h-8 text-purple-600 dark:text-purple-400 mb-2" />
+                    <div className="text-2xl font-bold text-gray-900 dark:text-white">
+                      {knowledgeItems.length}
+                    </div>
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                      Knowledge Items
+                    </div>
                   </div>
                 </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Question
-                  </label>
-                  <input
-                    type="text"
-                    value={newFaq.question}
-                    onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    placeholder="Enter the question..."
-                  />
+
+                <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                    Language Usage
+                  </h3>
+                  <div className="space-y-2">
+                    {Object.entries(stats.languageDistribution).map(
+                      ([lang, count]) => (
+                        <div key={lang} className="flex justify-between">
+                          <span className="text-gray-600 dark:text-gray-400">
+                            {lang}
+                          </span>
+                          <span className="font-medium text-gray-900 dark:text-white">
+                            {count}
+                          </span>
+                        </div>
+                      )
+                    )}
+                  </div>
                 </div>
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Answer
-                  </label>
-                  <textarea
-                    value={newFaq.answer}
-                    onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })}
-                    rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    placeholder="Enter the answer..."
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleAddFaq}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
-                  >
-                    <Save className="w-4 h-4" />
-                    Save FAQ
-                  </button>
-                  <button
-                    onClick={() => setShowAddForm(false)}
-                    className="flex items-center gap-2 px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                    Cancel
-                  </button>
-                </div>
-              </div>
+              </motion.div>
             )}
 
-            {/* FAQ List */}
-            <div className="space-y-4">
-              {faqs.map((faq) => (
-                <div key={faq.id} className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700">
-                  {isEditing === faq.id ? (
-                    <EditFaqForm
-                      faq={faq}
-                      categories={categories}
-                      onSave={handleSaveFaq}
-                      onCancel={() => setIsEditing(null)}
-                    />
+            {/* Analytics Tab */}
+            {activeTab === "analytics" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="space-y-6"
+              >
+                <div className="flex justify-between items-center">
+                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+                    Analytics Data
+                  </h2>
+                  <button
+                    onClick={exportData}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    Export Data
+                  </button>
+                </div>
+
+                <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 max-h-96 overflow-y-auto">
+                  {analyticsData.length === 0 ? (
+                    <p className="text-gray-600 dark:text-gray-400 text-center py-8">
+                      No analytics data available yet. Start using the chatbot
+                      to see data here.
+                    </p>
                   ) : (
-                    <div>
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 text-xs font-medium rounded">
-                              {faq.category}
-                            </span>
-                            <span className="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs font-medium rounded">
-                              {faq.language}
-                            </span>
+                    <div className="space-y-2">
+                      {analyticsData
+                        .slice(-20)
+                        .reverse()
+                        .map((event, index) => (
+                          <div
+                            key={index}
+                            className="bg-white dark:bg-gray-800 rounded p-3 text-sm"
+                          >
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                  {event.event}
+                                </span>
+                                {event.properties && (
+                                  <div className="text-gray-600 dark:text-gray-400 mt-1">
+                                    {JSON.stringify(event.properties, null, 2)}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="text-gray-500 dark:text-gray-400 text-xs">
+                                {new Date(event.timestamp).toLocaleString()}
+                              </span>
+                            </div>
                           </div>
-                          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                            {faq.question}
-                          </h3>
-                          <p className="text-gray-600 dark:text-gray-400">
-                            {faq.answer}
-                          </p>
-                        </div>
-                        <div className="flex gap-2 ml-4">
-                          <button
-                            onClick={() => setIsEditing(faq.id)}
-                            className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteFaq(faq.id)}
-                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
+                        ))}
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </motion.div>
+            )}
 
-        {/* Analytics Tab */}
-        {activeTab === 'analytics' && (
-          <div className="space-y-6">
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-              Analytics Dashboard
-            </h2>
+            {/* Knowledge Base Tab */}
+            {activeTab === "knowledge" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="space-y-6"
+              >
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+                  Knowledge Base Management
+                </h2>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm">Total Questions</p>
-                    <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                      {analyticsData.totalQuestions.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                    <FileText className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+                {/* Add New Item Form */}
+                <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-6">
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
+                    Add New Knowledge Item
+                  </h3>
+
+                  <div className="space-y-4">
+                    <input
+                      type="text"
+                      placeholder="Title"
+                      value={newKnowledgeItem.title}
+                      onChange={(e) =>
+                        setNewKnowledgeItem({
+                          ...newKnowledgeItem,
+                          title: e.target.value,
+                        })
+                      }
+                      className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    />
+
+                    <textarea
+                      placeholder="Content"
+                      value={newKnowledgeItem.content}
+                      onChange={(e) =>
+                        setNewKnowledgeItem({
+                          ...newKnowledgeItem,
+                          content: e.target.value,
+                        })
+                      }
+                      rows={4}
+                      className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    />
+
+                    <button
+                      onClick={handleAddKnowledgeItem}
+                      className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Item
+                    </button>
                   </div>
                 </div>
-              </div>
 
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm">Active Users</p>
-                    <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                      {analyticsData.activeUsers}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
-                    <BarChart3 className="w-6 h-6 text-green-600 dark:text-green-400" />
-                  </div>
-                </div>
-              </div>
+                {/* Knowledge Items List */}
+                <div className="space-y-4">
+                  {knowledgeItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <h4 className="font-medium text-gray-900 dark:text-white">
+                            {item.title}
+                          </h4>
+                          <p className="text-gray-600 dark:text-gray-400 mt-1">
+                            {item.content}
+                          </p>
+                          <div className="flex gap-2 mt-2">
+                            <span className="text-xs bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 px-2 py-1 rounded">
+                              {item.category}
+                            </span>
+                            <span className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400 px-2 py-1 rounded">
+                              {item.language}
+                            </span>
+                          </div>
+                        </div>
 
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm">Avg Response Time</p>
-                    <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                      {analyticsData.averageResponseTime}
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
-                    <FileText className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Top Categories */}
-            <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-                Top Question Categories
-              </h3>
-              <div className="space-y-3">
-                {analyticsData.topCategories.map((category, index) => (
-                  <div key={index} className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center text-white text-sm font-medium">
-                        {index + 1}
+                        <button
+                          onClick={() => handleDeleteKnowledgeItem(item.id)}
+                          className="ml-4 p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                      <span className="text-gray-900 dark:text-white font-medium">
-                        {category.name}
-                      </span>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                        <div
-                          className="bg-gradient-to-r from-blue-600 to-purple-600 h-2 rounded-full"
-                          style={{ width: `${(category.count / 342) * 100}%` }}
-                        />
-                      </div>
-                      <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">
-                        {category.count}
-                      </span>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+
+            {/* Settings Tab */}
+            {activeTab === "settings" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="space-y-6"
+              >
+                <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+                  System Settings
+                </h2>
+
+                <div className="space-y-6">
+                  <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
+                    <h3 className="font-medium text-yellow-800 dark:text-yellow-400 mb-2">
+                      API Configuration
+                    </h3>
+                    <p className="text-yellow-700 dark:text-yellow-500 text-sm mb-3">
+                      Configure your Google Gemini API key in the .env.local
+                      file for AI functionality.
+                    </p>
+                    <div className="text-sm font-mono bg-yellow-100 dark:bg-yellow-900/40 p-2 rounded">
+                      GOOGLE_GEMINI_API_KEY=your_api_key_here
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                    <h3 className="font-medium text-blue-800 dark:text-blue-400 mb-2">
+                      Demo Mode
+                    </h3>
+                    <p className="text-blue-700 dark:text-blue-500 text-sm">
+                      This admin panel is a demonstration interface. In a
+                      production environment, implement proper authentication
+                      and authorization.
+                    </p>
+                  </div>
+
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                    <h3 className="font-medium text-gray-900 dark:text-white mb-4">
+                      Data Management
+                    </h3>
+
+                    <div className="flex gap-4">
+                      <button
+                        onClick={exportData}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                      >
+                        <Download className="w-4 h-4" />
+                        Export All Data
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Are you sure you want to clear all analytics data? This cannot be undone."
+                            )
+                          ) {
+                            localStorage.removeItem("civicRightsAnalytics");
+                            setAnalyticsData([]);
+                            setSaveStatus({
+                              type: "success",
+                              message: "Analytics data cleared",
+                            });
+                            setTimeout(() => setSaveStatus(null), 3000);
+                          }
+                        }}
+                        className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Clear Analytics
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Edit FAQ Form Component
-function EditFaqForm({ faq, categories, onSave, onCancel }) {
-  const [editedFaq, setEditedFaq] = useState(faq);
-
-  return (
-    <div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Category
-          </label>
-          <select
-            value={editedFaq.category}
-            onChange={(e) => setEditedFaq({ ...editedFaq, category: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-          >
-            {categories.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
         </div>
-      </div>
-      <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Question
-        </label>
-        <input
-          type="text"
-          value={editedFaq.question}
-          onChange={(e) => setEditedFaq({ ...editedFaq, question: e.target.value })}
-          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-        />
-      </div>
-      <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          Answer
-        </label>
-        <textarea
-          value={editedFaq.answer}
-          onChange={(e) => setEditedFaq({ ...editedFaq, answer: e.target.value })}
-          rows={4}
-          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-        />
-      </div>
-      <div className="flex gap-2">
-        <button
-          onClick={() => onSave(faq.id, editedFaq)}
-          className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
-        >
-          <Save className="w-4 h-4" />
-          Save
-        </button>
-        <button
-          onClick={onCancel}
-          className="flex items-center gap-2 px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors"
-        >
-          <X className="w-4 h-4" />
-          Cancel
-        </button>
       </div>
     </div>
   );

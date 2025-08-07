@@ -1,125 +1,175 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { GeminiService } from "@/lib/gemini";
+import { validateQuestion, analytics, detectLanguage } from "@/lib/utils";
 
-// Initialize the Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_API_KEY);
+// Initialize Gemini service
+const geminiService = new GeminiService();
 
-// Indian civic rights knowledge base
-const civicRightsContext = `
-You are an AI assistant specialized in Indian civic rights and legal information, supporting SDG 16 (Peace, Justice, and Strong Institutions). 
+// Fallback responses when API key is not configured
+const getFallbackResponse = (question, language) => {
+  const responses = {
+    English: {
+      arrest:
+        "If you are arrested, you have the right to remain silent, the right to legal representation, and the right to be informed of the charges against you. You must be produced before a magistrate within 24 hours. For specific legal advice, please consult a lawyer.",
+      rti: "You can file an RTI application to any public authority for information. The application fee is usually Rs. 10, and you should receive a response within 30 days. Visit rtionline.gov.in for online applications.",
+      fir: "You can file an FIR at any police station for cognizable offenses. The police cannot refuse to register an FIR for cognizable offenses. You have the right to receive a free copy of the FIR.",
+      voting:
+        "To vote, you need to be 18+ years old and registered. You can use your Voter ID card or other valid ID proofs. Voting is your fundamental right and civic duty.",
+      default:
+        "I can help you with questions about civic rights in India including arrest procedures, RTI applications, filing FIR, voting rights, and more. For specific legal advice, please consult a qualified lawyer.",
+    },
+    Hindi: {
+      arrest:
+        "यदि आपको गिरफ्तार किया जाता है, तो आपको चुप रहने का अधिकार, कानूनी प्रतिनिधित्व का अधिकार, और आप पर लगाए गए आरोपों की जानकारी का अधिकार है। आपको 24 घंटे के भीतर मजिस्ट्रेट के सामने पेश किया जाना चाहिए।",
+      rti: "आप किसी भी सार्वजनिक प्राधिकरण से जानकारी के लिए RTI आवेदन दाखिल कर सकते हैं। आवेदन शुल्क आमतौर पर 10 रुपये है, और आपको 30 दिनों के भीतर जवाब मिलना चाहिए।",
+      fir: "आप संज्ञेय अपराधों के लिए किसी भी पुलिस स्टेशन में FIR दर्ज करा सकते हैं। पुलिस संज्ञेय अपराधों के लिए FIR दर्ज करने से मना नहीं कर सकती।",
+      voting:
+        "वोट देने के लिए आपकी उम्र 18+ साल होनी चाहिए और आप पंजीकृत होना चाहिए। आप अपना मतदाता पहचान पत्र या अन्य वैध ID प्रूफ का उपयोग कर सकते हैं।",
+      default:
+        "मैं भारत में नागरिक अधिकारों के बारे में प्रश्नों में आपकी सहायता कर सकता हूं जिसमें गिरफ्तारी की प्रक्रिया, RTI आवेदन, FIR दाखिल करना, मतदान अधिकार आदि शामिल हैं।",
+    },
+    Marathi: {
+      arrest:
+        "जर तुम्हाला अटक केली तर तुम्हाला गप्प राहण्याचा अधिकार, कायदेशीर प्रतिनिधित्वाचा अधिकार आणि तुमच्यावरील आरोपांची माहिती मिळण्याचा अधिकार आहे। 24 तासांच्या आत तुम्हाला दंडाधिकाऱ्यासमोर हजर करावे लागेल.",
+      rti: "तुम्ही कोणत्याही सार्वजनिक प्राधिकरणाकडून माहितीसाठी RTI अर्ज दाखल करू शकता. अर्जाची फी साधारणतः 10 रुपये असते आणि 30 दिवसांत उत्तर मिळावे.",
+      fir: "तुम्ही दंडनीय गुन्ह्यांसाठी कोणत्याही पोलीस स्टेशनमध्ये FIR दाखल करू शकता. पोलीस दंडनीय गुन्ह्यांसाठी FIR नोंदवण्यास नकार देऊ शकत नाही.",
+      voting:
+        "मतदान करण्यासाठी तुमचे वय 18+ वर्षे असावे आणि तुम्ही नोंदणीकृत असावे. तुम्ही तुमचे मतदार ओळखपत्र किंवा इतर वैध ID पुरावे वापरू शकता.",
+      default:
+        "मी भारतातील नागरी हक्कांबद्दलच्या प्रश्नांमध्ये तुमची मदत करू शकतो ज्यामध्ये अटकेची प्रक्रिया, RTI अर्ज, FIR दाखल करणे, मतदानाचे हक्क इत्यादी समाविष्ट आहेत.",
+    },
+  };
 
-KNOWLEDGE BASE:
-1. Fundamental Rights (Articles 12-35 of Indian Constitution)
-2. Right to Information Act, 2005
-3. Consumer Protection Act, 2019
-4. Women's rights and protection laws
-5. Child rights and protection
-6. Labor rights and employment laws
-7. Environmental rights
-8. Digital rights and privacy
-9. Police and legal procedures
-10. Government services and schemes
+  const langResponses = responses[language] || responses.English;
 
-GUIDELINES:
-- Provide accurate information about Indian laws and civic rights
-- Explain legal procedures in simple terms
-- Suggest appropriate authorities/helplines when relevant
-- Emphasize peaceful and legal remedies
-- Support justice, transparency, and strong institutions
-- Be empathetic and helpful
-- If unsure, recommend consulting legal experts
-- Keep responses concise but informative
+  // Simple keyword matching for common topics
+  const questionLower = question.toLowerCase();
+  if (
+    questionLower.includes("arrest") ||
+    questionLower.includes("गिरफ्तार") ||
+    questionLower.includes("अटक")
+  ) {
+    return langResponses.arrest;
+  }
+  if (questionLower.includes("rti") || questionLower.includes("information")) {
+    return langResponses.rti;
+  }
+  if (questionLower.includes("fir")) {
+    return langResponses.fir;
+  }
+  if (
+    questionLower.includes("vot") ||
+    questionLower.includes("मतदान") ||
+    questionLower.includes("election")
+  ) {
+    return langResponses.voting;
+  }
 
-Always respond in a helpful, respectful manner and encourage users to seek proper legal advice for complex matters.
-`;
+  return langResponses.default;
+};
 
-export async function POST(req) {
+export async function POST(request) {
   try {
-    const { message, language = 'english', conversationHistory = [] } = await req.json();
+    // Parse request body
+    const { question, language } = await request.json();
 
-    if (!message || typeof message !== 'string' || message.trim().length === 0) {
-      return NextResponse.json(
-        { error: 'Message is required and must be a non-empty string' },
-        { status: 400 }
-      );
+    // Validate input
+    const validation = validateQuestion(question);
+    if (!validation.isValid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    if (!process.env.GOOGLE_AI_API_KEY) {
-      console.error('Google AI API key is not configured');
+    // Auto-detect language from the question text
+    const detectedLanguage = detectLanguage(validation.question);
+
+    // Use detected language, fallback to provided language, then English
+    const supportedLanguages = ["English", "Hindi", "Marathi"];
+    const selectedLanguage = supportedLanguages.includes(detectedLanguage)
+      ? detectedLanguage
+      : supportedLanguages.includes(language)
+      ? language
+      : "English";
+
+    // Check if API key is configured
+    if (!GeminiService.validateApiKey()) {
+      // Return a helpful fallback response instead of an error
+      const fallbackResponse = getFallbackResponse(
+        validation.question,
+        selectedLanguage
+      );
+
+      return NextResponse.json({
+        response: fallbackResponse,
+        language: selectedLanguage,
+        timestamp: new Date().toISOString(),
+        fallback: true,
+        notice:
+          "This is a demonstration response. To get AI-powered answers, please configure your Google Gemini API key.",
+      });
+    }
+
+    // Get response from Gemini
+    const result = await geminiService.getCivicRightsResponse(
+      validation.question,
+      selectedLanguage
+    );
+
+    if (!result.success) {
       return NextResponse.json(
-        { error: 'AI service is not properly configured. Please check your API key.' },
+        {
+          error: result.error,
+          fallback:
+            "For immediate assistance, please contact your local legal aid services.",
+        },
         { status: 500 }
       );
     }
 
-    // Get the generative model
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-
-    // Build conversation context
-    let contextPrompt = civicRightsContext;
-    
-    // Add language instruction
-    const languageInstructions = {
-      hindi: 'Please respond in Hindi (Devanagari script).',
-      marathi: 'Please respond in Marathi (Devanagari script).',
-      english: 'Please respond in English.'
-    };
-    
-    contextPrompt += `\n\n${languageInstructions[language] || languageInstructions.english}`;
-
-    // Add conversation history for context
-    if (conversationHistory.length > 0) {
-      contextPrompt += '\n\nRecent conversation context:\n';
-      conversationHistory.slice(-3).forEach(msg => {
-        contextPrompt += `${msg.isUser ? 'User' : 'Assistant'}: ${msg.text}\n`;
-      });
-    }
-
-    contextPrompt += `\n\nUser question: ${message}`;
-
-    // Generate response
-    const result = await model.generateContent(contextPrompt);
-    const response = await result.response;
-    const text = response.text();
-
-    if (!text || text.trim().length === 0) {
-      throw new Error('Empty response from AI service');
-    }
-
-    // Log analytics (optional)
-    console.log('Analytics Event: question_asked', {
-      language,
-      questionLength: message.length,
-      timestamp: new Date().toISOString()
+    // Track analytics
+    analytics.trackEvent("question_asked", {
+      language: selectedLanguage,
+      questionLength: validation.question.length,
+      timestamp: new Date().toISOString(),
     });
 
-    return NextResponse.json({ 
-      response: text.trim(),
-      language,
-      timestamp: new Date().toISOString()
+    // Return successful response
+    return NextResponse.json({
+      response: result.response,
+      language: selectedLanguage,
+      timestamp: result.timestamp,
     });
-
   } catch (error) {
-    console.error('Chat API Error:', error);
-    
-    // Handle specific error types
-    if (error.message?.includes('API key')) {
-      return NextResponse.json(
-        { error: 'AI service authentication failed. Please check the API key configuration.' },
-        { status: 401 }
-      );
-    }
-    
-    if (error.message?.includes('quota') || error.message?.includes('limit')) {
-      return NextResponse.json(
-        { error: 'AI service quota exceeded. Please try again later.' },
-        { status: 429 }
-      );
-    }
+    console.error("Chat API Error:", error);
 
     return NextResponse.json(
-      { error: 'Failed to process your question. Please try again.' },
+      {
+        error: "An unexpected error occurred. Please try again.",
+        fallback:
+          "For immediate assistance, please contact your local legal aid services.",
+      },
       { status: 500 }
     );
   }
+}
+
+// Handle unsupported methods
+export async function GET() {
+  return NextResponse.json(
+    { error: "Method not allowed. Use POST to ask questions." },
+    { status: 405 }
+  );
+}
+
+export async function PUT() {
+  return NextResponse.json(
+    { error: "Method not allowed. Use POST to ask questions." },
+    { status: 405 }
+  );
+}
+
+export async function DELETE() {
+  return NextResponse.json(
+    { error: "Method not allowed. Use POST to ask questions." },
+    { status: 405 }
+  );
 }

@@ -93,7 +93,7 @@ export const exampleQuestions = {
     "What are my rights during police interrogation?",
     "How to report domestic violence?",
     "What documents are needed for voting?",
-    "Can I protest peacefully without permission?"
+    "Can I protest peacefully without permission?",
   ],
   hindi: [
     "अगर मुझे गिरफ्तार किया जाए तो मेरे क्या अधिकार हैं?",
@@ -103,7 +103,7 @@ export const exampleQuestions = {
     "पुलिस पूछताछ के दौरान मेरे क्या अधिकार हैं?",
     "घरेलू हिंसा की रिपोर्ट कैसे करें?",
     "वोटिंग के लिए कौन से दस्तावेज चाहिए?",
-    "क्या मैं बिना अनुमति के शांतिपूर्वक विरोध कर सकता हूं?"
+    "क्या मैं बिना अनुमति के शांतिपूर्वक विरोध कर सकता हूं?",
   ],
   marathi: [
     "जर मला अटक केली तर माझे काय हक्क आहेत?",
@@ -113,12 +113,12 @@ export const exampleQuestions = {
     "पोलिस चौकशी दरम्यान माझे काय हक्क आहेत?",
     "कौटुंबिक हिंसाचाराची तक्रार कशी करावी?",
     "मतदानासाठी कोणती कागदपत्रे लागतात?",
-    "मी परवानगीशिवाय शांततेने आंदोलन करू शकतो का?"
-  ]
+    "मी परवानगीशिवाय शांततेने आंदोलन करू शकतो का?",
+  ],
 };
 
 export const languages = {
-  english: { code: 'en', name: 'English', nativeName: 'English' },
-  hindi: { code: 'hi', name: 'Hindi', nativeName: 'हिंदी' },
-  marathi: { code: 'mr', name: 'Marathi', nativeName: 'मराठी' }
+  english: { code: "en", name: "English", nativeName: "English" },
+  hindi: { code: "hi", name: "Hindi", nativeName: "हिंदी" },
+  marathi: { code: "mr", name: "Marathi", nativeName: "मराठी" },
 };

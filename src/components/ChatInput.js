@@ -1,27 +1,58 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect } from 'react';
-import { Send, History, X } from 'lucide-react';
-import { useLanguageContext } from '@/contexts/LanguageContext';
-import { validateQuestion, sanitizeInput, storage } from '@/lib/utils';
+import { useState, useEffect, useRef } from "react";
+import { Send, Loader2, History, X } from "lucide-react";
+import { validateQuestion, sanitizeInput } from "@/lib/utils";
+import { useLanguageContext } from "@/contexts/LanguageContext";
 
-export const ChatInput = ({ onSendMessage, disabled = false }) => {
-  const [message, setMessage] = useState('');
-  const [isValid, setIsValid] = useState(true);
-  const [validationError, setValidationError] = useState('');
+export const ChatInput = ({ onSendMessage, isLoading, language }) => {
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchHistory, setSearchHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
-  const textareaRef = useRef(null);
   const historyRef = useRef(null);
-  const { t, currentLanguage } = useLanguageContext();
+  const { t } = useLanguageContext();
 
-  // Load search history on component mount
+  // Load search history from localStorage
   useEffect(() => {
-    const savedHistory = storage.getItem('chatSearchHistory', []);
-    setSearchHistory(savedHistory);
+    const saved = localStorage.getItem("civicRightsSearchHistory");
+    if (saved) {
+      try {
+        setSearchHistory(JSON.parse(saved));
+      } catch (error) {
+        console.error("Error loading search history:", error);
+      }
+    }
   }, []);
 
-  // Close history dropdown when clicking outside
+  // Save search history to localStorage
+  const saveSearchHistory = (newHistory) => {
+    try {
+      localStorage.setItem(
+        "civicRightsSearchHistory",
+        JSON.stringify(newHistory)
+      );
+      setSearchHistory(newHistory);
+    } catch (error) {
+      console.error("Error saving search history:", error);
+    }
+  };
+
+  // Add question to search history
+  const addToHistory = (question) => {
+    const trimmed = question.trim();
+    if (!trimmed) return;
+
+    const newHistory = [
+      trimmed,
+      ...searchHistory.filter((item) => item !== trimmed),
+    ].slice(0, 10); // Keep only last 10 searches
+
+    saveSearchHistory(newHistory);
+  };
+
+  // Close history when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (historyRef.current && !historyRef.current.contains(event.target)) {
@@ -29,67 +60,63 @@ export const ChatInput = ({ onSendMessage, disabled = false }) => {
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
-    const validation = validateQuestion(message);
-    if (!validation.isValid) {
-      setIsValid(false);
-      setValidationError(validation.error);
+    e.stopPropagation();
+
+    if (isLoading || isSubmitting) {
+      console.log("ChatInput: Submission blocked - already processing");
       return;
     }
 
-    const sanitizedMessage = sanitizeInput(validation.question);
-    
-    // Add to search history
-    const updatedHistory = [sanitizedMessage, ...searchHistory.filter(item => item !== sanitizedMessage)].slice(0, 10);
-    setSearchHistory(updatedHistory);
-    storage.setItem('chatSearchHistory', updatedHistory);
+    const validation = validateQuestion(message);
+    if (!validation.isValid) {
+      setError(validation.error);
+      return;
+    }
 
+    setIsSubmitting(true);
+
+    const sanitizedMessage = sanitizeInput(validation.question);
+    addToHistory(sanitizedMessage); // Add to search history
     onSendMessage(sanitizedMessage);
-    setMessage('');
-    setIsValid(true);
-    setValidationError('');
+    setMessage("");
+    setError("");
     setShowHistory(false);
+
+    setTimeout(() => {
+      setIsSubmitting(false);
+    }, 500);
   };
 
   const handleKeyPress = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !isLoading && !isSubmitting) {
       e.preventDefault();
+      e.stopPropagation();
       handleSubmit(e);
     }
   };
 
-  const handleInputChange = (e) => {
-    setMessage(e.target.value);
-    if (!isValid) {
-      setIsValid(true);
-      setValidationError('');
-    }
-  };
-
-  const selectFromHistory = (historicalMessage) => {
-    setMessage(historicalMessage);
+  const handleHistorySelect = (historyItem) => {
+    setMessage(historyItem);
     setShowHistory(false);
-    textareaRef.current?.focus();
+    setError("");
   };
 
   const clearHistory = () => {
     setSearchHistory([]);
-    storage.removeItem('chatSearchHistory');
+    localStorage.removeItem("civicRightsSearchHistory");
     setShowHistory(false);
   };
 
   const placeholderText = {
-    english: t('chatPlaceholder'),
-    hindi: t('chatPlaceholder'),
-    marathi: t('chatPlaceholder')
+    english: t("chatPlaceholder"),
+    hindi: t("chatPlaceholder"),
+    marathi: t("chatPlaceholder"),
   };
 
   return (
@@ -100,95 +127,120 @@ export const ChatInput = ({ onSendMessage, disabled = false }) => {
             <div className="flex-1 relative" ref={historyRef}>
               <div className="flex">
                 <textarea
-                  ref={textareaRef}
                   value={message}
-                  onChange={handleInputChange}
+                  onChange={(e) => setMessage(e.target.value)}
                   onKeyPress={handleKeyPress}
-                  placeholder={placeholderText[currentLanguage] || t('chatPlaceholder')}
-                  className={`flex-1 resize-none border rounded-l-xl px-4 py-3 focus:outline-none focus:ring-2 transition-colors min-h-[50px] max-h-32 ${
-                    isValid
-                      ? 'border-gray-300 dark:border-gray-600 focus:ring-blue-500 dark:focus:ring-blue-400'
-                      : 'border-red-300 dark:border-red-600 focus:ring-red-500 dark:focus:ring-red-400'
-                  } bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400`}
-                  disabled={disabled}
-                  rows={1}
-                  style={{
-                    resize: 'none',
-                    overflow: 'hidden'
-                  }}
-                  onInput={(e) => {
-                    e.target.style.height = 'auto';
-                    e.target.style.height = Math.min(e.target.scrollHeight, 128) + 'px';
-                  }}
+                  onFocus={() =>
+                    searchHistory.length > 0 && setShowHistory(true)
+                  }
+                  placeholder={
+                    isLoading
+                      ? t("waitingForResponse")
+                      : placeholderText[language] || placeholderText.english
+                  }
+                  className={`w-full p-3 border rounded-l-lg resize-none focus:outline-none focus:ring-2 focus:border-transparent transition-colors ${
+                    isLoading || isSubmitting
+                      ? "border-orange-300 dark:border-orange-600 bg-orange-50 dark:bg-orange-900/20 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                      : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-blue-500"
+                  } placeholder-gray-500 dark:placeholder-gray-400`}
+                  rows={message.includes("\n") ? 3 : 1}
+                  disabled={isLoading || isSubmitting}
+                  maxLength={500}
                 />
-                
-                {searchHistory.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowHistory(!showHistory)}
-                    className="px-3 border-t border-b border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
-                    title={t('searchHistory') || 'Search History'}
-                  >
-                    <History className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                  </button>
-                )}
+
+                {/* History Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowHistory(!showHistory)}
+                  disabled={
+                    isLoading || isSubmitting || searchHistory.length === 0
+                  }
+                  className={`px-3 border-t border-b border-r rounded-r-lg transition-colors ${
+                    isLoading || isSubmitting || searchHistory.length === 0
+                      ? "border-orange-300 dark:border-orange-600 bg-orange-50 dark:bg-orange-900/20 text-gray-400 cursor-not-allowed"
+                      : showHistory
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
+                      : "border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-600"
+                  }`}
+                  title={t("searchHistory")}
+                >
+                  <History className="w-4 h-4" />
+                </button>
               </div>
 
               {/* Search History Dropdown */}
               {showHistory && searchHistory.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                  <div className="p-2 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                <div className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                  <div className="p-2 border-b border-gray-200 dark:border-gray-600 flex justify-between items-center">
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {t('searchHistory') || 'Search History'}
+                      {t("searchHistory")}
                     </span>
                     <button
+                      type="button"
                       onClick={clearHistory}
-                      className="text-xs text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 flex items-center gap-1"
+                      className="text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 flex items-center gap-1"
                     >
                       <X className="w-3 h-3" />
-                      {t('clearHistory') || 'Clear'}
+                      {t("clear")}
                     </button>
                   </div>
-                  <div className="py-1">
-                    {searchHistory.map((item, index) => (
-                      <button
-                        key={index}
-                        onClick={() => selectFromHistory(item)}
-                        className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm text-gray-700 dark:text-gray-300"
-                      >
-                        <div className="truncate">{item}</div>
-                      </button>
-                    ))}
-                  </div>
+                  {searchHistory.map((item, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => handleHistorySelect(item)}
+                      className="w-full text-left p-3 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm border-b border-gray-100 dark:border-gray-700 last:border-b-0"
+                    >
+                      <div className="truncate">{item}</div>
+                    </button>
+                  ))}
                 </div>
               )}
+
+              {error && (
+                <div className="mt-2 text-sm text-red-600 dark:text-red-400">
+                  {error}
+                </div>
+              )}
+
+              <div className="mt-2 flex justify-between items-center text-xs">
+                <span
+                  className={
+                    isLoading || isSubmitting
+                      ? "text-orange-600 dark:text-orange-400 font-medium"
+                      : "text-gray-500 dark:text-gray-400"
+                  }
+                >
+                  {isLoading || isSubmitting
+                    ? t("waitingForResponse")
+                    : t("enterToSend")}
+                </span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {message.length}/500
+                </span>
+              </div>
             </div>
 
+            {/* Enhanced Send Button */}
             <button
               type="submit"
-              disabled={disabled || !message.trim()}
-              className={`px-6 py-3 rounded-r-xl font-medium transition-all duration-200 flex items-center justify-center min-w-[80px] ${
-                disabled || !message.trim()
-                  ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:scale-105'
+              disabled={isLoading || isSubmitting || !message.trim()}
+              className={`px-6 py-3 rounded-xl font-medium text-white transition-all duration-200 flex items-center gap-2 shadow-lg min-w-[100px] justify-center ${
+                isLoading || isSubmitting || !message.trim()
+                  ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed shadow-none"
+                  : "bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 hover:shadow-xl hover:scale-105 active:scale-95"
               }`}
             >
-              {disabled ? (
-                <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
+              {isLoading || isSubmitting ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
-                <>
-                  <Send className="w-5 h-5 mr-2" />
-                  {t('send')}
-                </>
+                <Send className="w-5 h-5" />
               )}
+              <span className="hidden sm:inline font-semibold">
+                {t("sendButton")}
+              </span>
             </button>
           </div>
-
-          {!isValid && validationError && (
-            <p className="text-red-600 dark:text-red-400 text-sm mt-2">
-              {validationError}
-            </p>
-          )}
         </div>
       </form>
     </div>

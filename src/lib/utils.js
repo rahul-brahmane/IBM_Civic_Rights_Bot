@@ -1,37 +1,226 @@
-export const cn = (...classes) => {
-  return classes.filter(Boolean).join(' ');
-};
+// Utility functions for the Civic Rights FAQ Bot
 
 export const formatTimestamp = (timestamp) => {
   const date = new Date(timestamp);
-  return date.toLocaleTimeString('en-US', { 
-    hour: '2-digit', 
-    minute: '2-digit',
-    hour12: true 
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
   });
 };
 
-export const validateQuestion = (question) => {
-  if (!question || typeof question !== 'string') {
-    return { isValid: false, error: 'Question must be a non-empty string' };
+export const truncateText = (text, maxLength = 100) => {
+  if (text.length <= maxLength) return text;
+  return text.substring(0, maxLength) + "...";
+};
+
+export const generateChatId = () => {
+  return `chat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+};
+
+// Auto-detect language from user input
+export const detectLanguage = (text) => {
+  if (!text || typeof text !== "string") return "English";
+
+  // Remove punctuation and convert to lowercase
+  const cleanText = text
+    .toLowerCase()
+    .replace(/[^\u0900-\u097F\u0A00-\u0A7F\w\s]/g, " ");
+
+  // Devanagari script (Hindi) - Unicode range U+0900-U+097F
+  const hindiPattern = /[\u0900-\u097F]/;
+
+  // Marathi uses Devanagari script but has some distinct patterns
+  // Check for common Marathi words and patterns
+  const marathiWords = [
+    "आहे",
+    "आहेत",
+    "होते",
+    "होता",
+    "काय",
+    "कसा",
+    "कसे",
+    "कोण",
+    "कुठे",
+    "केव्हा",
+    "मला",
+    "तुला",
+    "त्याला",
+    "तिला",
+    "आम्हाला",
+    "तुम्हाला",
+    "त्यांना",
+    "माझा",
+    "माझे",
+    "माझी",
+    "तुझा",
+    "तुझे",
+    "तुझी",
+    "त्याचा",
+    "त्याचे",
+    "त्याची",
+    "करावा",
+    "करावे",
+    "करावी",
+    "येऊ",
+    "जाऊ",
+    "पाहू",
+    "ऐकू",
+    "हक्क",
+    "अधिकार",
+    "न्यायालय",
+    "पोलीस",
+    "सरकार",
+    "कायदा",
+  ];
+
+  // Check for common Hindi words
+  const hindiWords = [
+    "है",
+    "हैं",
+    "था",
+    "थी",
+    "थे",
+    "क्या",
+    "कैसे",
+    "कैसा",
+    "कौन",
+    "कहाँ",
+    "कब",
+    "मुझे",
+    "तुझे",
+    "उसे",
+    "उसको",
+    "हमें",
+    "तुम्हें",
+    "उन्हें",
+    "मेरा",
+    "मेरे",
+    "मेरी",
+    "तेरा",
+    "तेरे",
+    "तेरी",
+    "उसका",
+    "उसके",
+    "उसकी",
+    "करना",
+    "करने",
+    "करे",
+    "आना",
+    "जाना",
+    "देखना",
+    "सुनना",
+    "अधिकार",
+    "हक़",
+    "न्यायालय",
+    "पुलिस",
+    "सरकार",
+    "कानून",
+  ];
+
+  // If contains Devanagari script
+  if (hindiPattern.test(text)) {
+    // Check for Marathi-specific words first
+    const marathiMatches = marathiWords.filter((word) =>
+      cleanText.includes(word)
+    ).length;
+    const hindiMatches = hindiWords.filter((word) =>
+      cleanText.includes(word)
+    ).length;
+
+    // If more Marathi words found, classify as Marathi
+    if (marathiMatches > hindiMatches && marathiMatches > 0) {
+      return "Marathi";
+    }
+
+    // Otherwise, default to Hindi for Devanagari script
+    return "Hindi";
   }
-  
+
+  // Default to English if no Devanagari script detected
+  return "English";
+};
+
+export const debounce = (func, delay) => {
+  let timeoutId;
+  return (...args) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => func.apply(null, args), delay);
+  };
+};
+
+export const validateQuestion = (question) => {
+  if (!question || typeof question !== "string") {
+    return { isValid: false, error: "Question must be a non-empty string" };
+  }
+
   const trimmed = question.trim();
   if (trimmed.length < 3) {
-    return { isValid: false, error: 'Question must be at least 3 characters long' };
+    return {
+      isValid: false,
+      error: "Question must be at least 3 characters long",
+    };
   }
-  
+
   if (trimmed.length > 500) {
-    return { isValid: false, error: 'Question must be less than 500 characters' };
+    return {
+      isValid: false,
+      error: "Question must be less than 500 characters",
+    };
   }
-  
+
   return { isValid: true, question: trimmed };
 };
 
 export const sanitizeInput = (input) => {
   return input
-    .replace(/[<>\"']/g, '') // Remove potential XSS characters
+    .replace(/[<>\"']/g, "") // Remove potential XSS characters
     .trim();
+};
+
+export const getLanguageDirection = (language) => {
+  // Add RTL languages if needed in future
+  return "ltr";
+};
+
+export const analytics = {
+  trackEvent: (eventName, properties = {}) => {
+    // Simple console logging for development
+    // Replace with actual analytics service in production
+    console.log("Analytics Event:", eventName, properties);
+
+    // Store in localStorage for basic tracking (client-side only)
+    try {
+      if (typeof window !== "undefined") {
+        const events = JSON.parse(
+          localStorage.getItem("civicRightsAnalytics") || "[]"
+        );
+        events.push({
+          event: eventName,
+          properties,
+          timestamp: new Date().toISOString(),
+        });
+
+        // Keep only last 100 events
+        if (events.length > 100) {
+          events.splice(0, events.length - 100);
+        }
+
+        localStorage.setItem("civicRightsAnalytics", JSON.stringify(events));
+      }
+    } catch (error) {
+      console.error("Analytics storage error:", error);
+    }
+  },
+
+  getAnalytics: () => {
+    try {
+      return JSON.parse(localStorage.getItem("civicRightsAnalytics") || "[]");
+    } catch (error) {
+      console.error("Analytics retrieval error:", error);
+      return [];
+    }
+  },
 };
 
 export const storage = {
@@ -40,28 +229,28 @@ export const storage = {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch (error) {
-      console.error('Storage error:', error);
+      console.error("Storage error:", error);
       return false;
     }
   },
-  
+
   getItem: (key, defaultValue = null) => {
     try {
       const item = localStorage.getItem(key);
       return item ? JSON.parse(item) : defaultValue;
     } catch (error) {
-      console.error('Storage retrieval error:', error);
+      console.error("Storage retrieval error:", error);
       return defaultValue;
     }
   },
-  
+
   removeItem: (key) => {
     try {
       localStorage.removeItem(key);
       return true;
     } catch (error) {
-      console.error('Storage removal error:', error);
+      console.error("Storage removal error:", error);
       return false;
     }
-  }
+  },
 };

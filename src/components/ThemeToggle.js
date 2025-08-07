@@ -1,51 +1,64 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { Sun, Moon } from 'lucide-react';
+import { Moon, Sun } from "lucide-react";
+import { useState, useEffect } from "react";
 
 export const ThemeToggle = () => {
-  const [theme, setTheme] = useState('light');
-  const [isClient, setIsClient] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
+  // Initialize theme on mount
   useEffect(() => {
-    setIsClient(true);
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    setTheme(savedTheme);
-    if (savedTheme === 'dark') {
-      document.documentElement.classList.add('dark');
+    setMounted(true);
+    const savedTheme = localStorage.getItem("civicRightsTheme") || "light";
+    const isDarkMode = savedTheme === "dark";
+    setIsDark(isDarkMode);
+
+    // Apply theme to document
+    if (isDarkMode) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
     }
   }, []);
 
   const toggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
+    const newIsDark = !isDark;
+    setIsDark(newIsDark);
+
+    const newTheme = newIsDark ? "dark" : "light";
+    localStorage.setItem("civicRightsTheme", newTheme);
+
+    // Apply theme to document
+    if (newIsDark) {
+      document.documentElement.classList.add("dark");
     } else {
-      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.remove("dark");
     }
+
+    console.log("Theme toggled to:", newTheme);
   };
 
-  if (!isClient) {
+  // Don't render until mounted to prevent hydration mismatch
+  if (!mounted) {
     return (
-      <button className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800">
-        <Sun className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-      </button>
+      <div className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 w-9 h-9 flex items-center justify-center">
+        <div className="w-5 h-5 bg-gray-400 rounded animate-pulse"></div>
+      </div>
     );
   }
 
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-      aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+      className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 hover:scale-105 active:scale-95 border border-gray-300 dark:border-gray-600"
+      aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+      title={`Switch to ${isDark ? "light" : "dark"} mode`}
     >
-      {theme === 'light' ? (
-        <Moon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+      {isDark ? (
+        <Sun className="w-5 h-5 text-yellow-500" />
       ) : (
-        <Sun className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+        <Moon className="w-5 h-5 text-gray-700 dark:text-gray-300" />
       )}
     </button>
   );

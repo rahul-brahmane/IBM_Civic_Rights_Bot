@@ -1,18 +1,18 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { knowledgeBase } from '@/data/knowledgeBase';
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { knowledgeBase } from "@/data/knowledgeBase";
 
 // Initialize Google Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
 
 export class GeminiService {
   constructor() {
-    this.model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    this.model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
   }
 
-  async getCivicRightsResponse(question, language = 'English') {
+  async getCivicRightsResponse(question, language = "English") {
     try {
       const prompt = this.buildPrompt(question, language);
-      
+
       const result = await this.model.generateContent(prompt);
       const response = await result.response;
       const text = response.text();
@@ -20,26 +20,28 @@ export class GeminiService {
       return {
         success: true,
         response: text,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       };
     } catch (error) {
-      console.error('Gemini API Error:', error);
+      console.error("Gemini API Error:", error);
       return {
         success: false,
-        error: 'Sorry, I encountered an error processing your question. Please try again.',
-        timestamp: new Date().toISOString()
+        error:
+          "Sorry, I encountered an error processing your question. Please try again.",
+        timestamp: new Date().toISOString(),
       };
     }
   }
 
   buildPrompt(question, language) {
     const languageInstructions = {
-      'Hindi': 'हिंदी में उत्तर दें',
-      'Marathi': 'मराठीत उत्तर द्या', 
-      'English': 'Answer in English'
+      Hindi: "हिंदी में उत्तर दें",
+      Marathi: "मराठीत उत्तर द्या",
+      English: "Answer in English",
     };
 
-    const responseInstruction = languageInstructions[language] || languageInstructions['English'];
+    const responseInstruction =
+      languageInstructions[language] || languageInstructions["English"];
 
     return `You are a civic rights assistant for India. Answer the following question in ${language} language using ONLY the knowledge base below. ${responseInstruction}. Do not provide legal advice. If the question is not covered, say "I don't have information on that topic. Please consult a legal expert for specific advice."
 
@@ -63,10 +65,12 @@ Please provide a helpful, accurate response in ${language}:`;
   // Method to validate API key
   static validateApiKey() {
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
-    return !!apiKey && 
-           apiKey !== 'your_gemini_api_key_here' &&
-           apiKey !== 'your_actual_api_key_from_google_ai_studio' &&
-           apiKey.length > 10; // Real API keys are much longer
+    return (
+      !!apiKey &&
+      apiKey !== "your_gemini_api_key_here" &&
+      apiKey !== "your_actual_api_key_from_google_ai_studio" &&
+      apiKey.length > 10
+    ); // Real API keys are much longer
   }
 }
 
