@@ -1,4 +1,4 @@
-# 🏛️ Civic Rights FAQ Bot
+# 🏛️ IBM Civic Rights FAQ Bot
 
 An AI-powered chatbot that helps Indian citizens understand their civic and legal rights. Built for **SDG 16 - Peace, Justice and Strong Institutions** with multilingual support and modern web technologies.
 
@@ -54,30 +54,21 @@ Open [http://localhost:3000](http://localhost:3000) to see the application.
 ## 🏗️ Project Structure
 
 ```
-src/
-├── app/                    # Next.js App Router pages
-│   ├── (pages)/
-│   │   ├── chat/          # Chat interface
-│   │   ├── about/         # About page
-│   │   └── admin/         # Admin dashboard
-│   ├── api/               # API routes
-│   │   └── chat/          # Gemini integration
-│   ├── globals.css        # Global styles
-│   ├── layout.js          # Root layout
-│   └── page.js            # Home page
-├── components/            # Reusable React components
-│   ├── Header.js          # Navigation header
-│   ├── Footer.js          # Page footer
-│   ├── ChatMessage.js     # Individual chat messages
-│   ├── ChatInput.js       # Message input component
-│   └── ...
-├── data/                  # Static data and knowledge base
-│   └── knowledgeBase.js   # Civic rights information
-├── hooks/                 # Custom React hooks
-│   └── index.js           # Theme, language, chat hooks
-└── lib/                   # Utility functions
-    ├── gemini.js          # Google Gemini API client
-    └── utils.js           # Helper functions
+```
+IBM_Civic_Rights_Bot/
+├── src/                 # Next.js App Router pages
+│   ├── app/                 # Next.js App Router pages
+│   │   ├── api/chat/       # API endpoints
+│   │   ├── chat/           # Chat page
+│   │   └── layout.js       # Root layout
+│   ├── components/         # Reusable React components
+│   ├── contexts/           # React Context providers
+│   ├── data/              # Static data and knowledge base
+│   ├── hooks/             # Custom React hooks
+│   └── lib/               # Utility functions and API clients
+├── public/                # Static assets
+└── ...config files
+```
 ```
 
 ## 🧠 Knowledge Base
@@ -168,7 +159,7 @@ NODE_ENV=development
 3. Add environment variables in Vercel dashboard
 4. Deploy automatically
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/your-username/civic-rights-bot)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/your-username/IBM_Civic_Rights_Bot)
 
 ### Other Platforms
 
