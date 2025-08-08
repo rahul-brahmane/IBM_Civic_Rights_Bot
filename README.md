@@ -159,7 +159,7 @@ NODE_ENV=development
 3. Add environment variables in Vercel dashboard
 4. Deploy automatically
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/your-username/IBM_Civic_Rights_Bot)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/rahul-brahmane/IBM_Civic_Rights_Bot)
 
 ### Other Platforms
 
