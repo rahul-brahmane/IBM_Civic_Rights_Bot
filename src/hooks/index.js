@@ -301,3 +301,73 @@ export const useTypingEffect = (text, speed = 50) => {
 
   return { displayText, isTyping };
 };
+
+// Custom hook for dynamic sample questions
+export const useDynamicSampleQuestions = (language = 'english', count = 4) => {
+  const [questions, setQuestions] = useState([]);
+  const [lastRefresh, setLastRefresh] = useState(Date.now());
+
+  const getRandomQuestions = (lang, num) => {
+    try {
+      // Import questions from knowledge base
+      const { exampleQuestions } = require('@/data/knowledgeBase');
+      const availableQuestions = exampleQuestions[lang] || exampleQuestions.english || [];
+      
+      if (availableQuestions.length === 0) {
+        return [];
+      }
+      
+      // Shuffle and select random questions
+      const shuffled = [...availableQuestions].sort(() => Math.random() - 0.5);
+      return shuffled.slice(0, Math.min(num, shuffled.length));
+    } catch (error) {
+      console.error('Error loading dynamic questions:', error);
+      return [];
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const cacheKey = `dynamic_questions_${language}`;
+    const cacheTimeout = 5 * 60 * 1000; // 5 minutes for more frequent changes
+
+    try {
+      const cached = storage.getItem(cacheKey);
+      let shouldGenerateNew = true;
+
+      if (cached && cached.questions && cached.timestamp) {
+        // Use cached questions if they're still fresh
+        if (Date.now() - cached.timestamp < cacheTimeout) {
+          setQuestions(cached.questions);
+          shouldGenerateNew = false;
+        }
+      }
+
+      if (shouldGenerateNew) {
+        const newQuestions = getRandomQuestions(language, count);
+        setQuestions(newQuestions);
+        
+        // Cache the new questions
+        storage.setItem(cacheKey, {
+          questions: newQuestions,
+          timestamp: Date.now()
+        });
+      }
+    } catch (error) {
+      console.error('Error handling dynamic questions cache:', error);
+      const fallbackQuestions = getRandomQuestions(language, count);
+      setQuestions(fallbackQuestions);
+    }
+  }, [language, count, lastRefresh]);
+
+  const refreshQuestions = () => {
+    if (typeof window !== 'undefined') {
+      const cacheKey = `dynamic_questions_${language}`;
+      storage.removeItem(cacheKey);
+    }
+    setLastRefresh(Date.now());
+  };
+
+  return { questions, refreshQuestions };
+};

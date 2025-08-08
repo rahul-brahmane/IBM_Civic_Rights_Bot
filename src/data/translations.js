@@ -57,6 +57,7 @@ export const translations = {
       "Can police search without a warrant?",
       "What documents are needed for voting?",
     ],
+    refreshQuestions: "Show More Questions",
 
     // Footer
     footerText: "Built for SDG 16 – Peace, Justice and Strong Institutions",
@@ -169,6 +170,7 @@ export const translations = {
       "क्या पुलिस बिना वारंट तलाशी ले सकती है?",
       "मतदान के लिए कौन से दस्तावेज चाहिए?",
     ],
+    refreshQuestions: "अधिक प्रश्न दिखाएं",
 
     // Footer
     footerText: "SDG 16 - शांति, न्याय और मजबूत संस्थानों के लिए बनाया गया",
@@ -281,6 +283,7 @@ export const translations = {
       "पोलिस वॉरंटशिवाय तपासणी करू शकतात का?",
       "मतदानासाठी कोणती कागदपत्रे लागतात?",
     ],
+    refreshQuestions: "अधिक प्रश्न दाखवा",
 
     // Footer
     footerText: "SDG 16 - शांती, न्याय आणि मजबूत संस्थांसाठी तयार केले",

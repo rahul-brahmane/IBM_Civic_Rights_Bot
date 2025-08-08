@@ -8,7 +8,7 @@ import {
   TypingIndicator,
   LoadingSpinner,
 } from "@/components";
-import { useLanguage } from "@/hooks";
+import { useLanguage, useDynamicSampleQuestions } from "@/hooks";
 import { useLanguageContext } from "@/contexts/LanguageContext";
 import { generateChatId, analytics, detectLanguage } from "@/lib/utils";
 import { languages } from "@/data/knowledgeBase";
@@ -22,6 +22,7 @@ export default function ChatPage() {
 
   const { language } = useLanguage();
   const { t } = useLanguageContext();
+  const { questions: sampleQuestions, refreshQuestions } = useDynamicSampleQuestions(language);
   // Simple messages state that persists across interactions
   const [messages, setMessages] = useState([]);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -251,7 +252,7 @@ export default function ChatPage() {
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md mx-auto">
-                  {t("sampleQuestions").map((question, index) => (
+                  {(sampleQuestions || []).map((question, index) => (
                     <button
                       key={index}
                       onClick={() =>
@@ -268,6 +269,22 @@ export default function ChatPage() {
                       {question}
                     </button>
                   ))}
+                </div>
+                
+                {/* Dynamic questions refresh button */}
+                <div className="mt-4 text-center">
+                  <button
+                    onClick={refreshQuestions}
+                    disabled={isLoading || isProcessingRef.current}
+                    className={`inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors ${
+                      isLoading || isProcessingRef.current
+                        ? "bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-400 dark:text-gray-500 cursor-not-allowed"
+                        : "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/30 border border-blue-200 dark:border-blue-800"
+                    }`}
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t("refreshQuestions")}
+                  </button>
                 </div>
               </div>
             </div>

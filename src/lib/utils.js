@@ -254,3 +254,65 @@ export const storage = {
     }
   },
 };
+
+// Dynamic question selection utility
+export const getRandomSampleQuestions = (language = 'english', count = 4) => {
+  // Import the questions from knowledge base
+  const { exampleQuestions } = require('@/data/knowledgeBase');
+  
+  const availableQuestions = exampleQuestions[language] || exampleQuestions.english;
+  
+  if (!availableQuestions || availableQuestions.length === 0) {
+    return [];
+  }
+  
+  // Shuffle the questions array and return the specified count
+  const shuffled = [...availableQuestions].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, Math.min(count, shuffled.length));
+};
+
+// Get dynamic questions with caching to avoid too frequent changes during the same session
+export const getDynamicSampleQuestions = (language = 'english', count = 4) => {
+  if (typeof window === 'undefined') {
+    // Server-side rendering fallback
+    return getRandomSampleQuestions(language, count);
+  }
+  
+  const cacheKey = `dynamic_questions_${language}`;
+  const cacheTimeout = 30 * 60 * 1000; // 30 minutes
+  
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      const { questions, timestamp } = JSON.parse(cached);
+      
+      // Return cached questions if they're still fresh
+      if (Date.now() - timestamp < cacheTimeout) {
+        return questions;
+      }
+    }
+    
+    // Generate new random questions
+    const newQuestions = getRandomSampleQuestions(language, count);
+    
+    // Cache the new questions with timestamp
+    localStorage.setItem(cacheKey, JSON.stringify({
+      questions: newQuestions,
+      timestamp: Date.now()
+    }));
+    
+    return newQuestions;
+  } catch (error) {
+    console.error('Error handling dynamic questions:', error);
+    return getRandomSampleQuestions(language, count);
+  }
+};
+
+// Force refresh of dynamic questions (for manual refresh)
+export const refreshSampleQuestions = (language = 'english', count = 4) => {
+  if (typeof window !== 'undefined') {
+    const cacheKey = `dynamic_questions_${language}`;
+    localStorage.removeItem(cacheKey);
+  }
+  return getDynamicSampleQuestions(language, count);
+};

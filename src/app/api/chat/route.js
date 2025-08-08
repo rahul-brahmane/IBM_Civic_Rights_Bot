@@ -125,17 +125,26 @@ export async function POST(request) {
       );
     }
 
-    // Track analytics
+    // Get related questions for the category
+    const relatedQuestions = geminiService.getRelatedQuestions(
+      result.category,
+      selectedLanguage
+    );
+
+    // Track analytics with enhanced data
     analytics.trackEvent("question_asked", {
       language: selectedLanguage,
+      category: result.category,
       questionLength: validation.question.length,
       timestamp: new Date().toISOString(),
     });
 
-    // Return successful response
+    // Return successful response with enhanced data
     return NextResponse.json({
       response: result.response,
       language: selectedLanguage,
+      category: result.category,
+      relatedQuestions: relatedQuestions,
       timestamp: result.timestamp,
     });
   } catch (error) {
